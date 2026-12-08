@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trình Mô Phỏng IOPS Lưu Trữ — Storage IOPS Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #f4f6fb;
+      --bg-card: #ffffff;
+      --bg-soft: #f8fafc;
+      --bg-input: #f1f5f9;
+      --border: #e5e9f2;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-sec: #475569;
+      --text-muted: #64748b;
+
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-border: #60a5fa;
+
+      --raid0: #3b82f6;
+      --raid10: #10b981;
+      --raid5: #c27803;
+      --raid6: #c026d3;
+
+      --iscsi10: #5b6b8c;
+      --iscsi25: #0284c7;
+      --fc16: #65a30d;
+      --fc32: #6366f1;
+
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Compact Header */
+    .topbar {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 16px 20px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-sec);
+    }
+
+    .btn-reset {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-reset:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Main 2-Column Grid */
+    .layout {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 8px 20px 28px;
+      display: grid;
+      grid-template-columns: 370px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Left Card: Sliders */
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid #bfdbfe;
+      white-space: nowrap;
+    }
+
+    .rw-inputs-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .io-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 5px 9px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-soft);
+    }
+
+    .io-field.read {
+      border-color: #7dd3fc;
+      background: #f0f9ff;
+    }
+
+    .io-field.write {
+      border-color: #fcd34d;
+      background: #fffbeb;
+    }
+
+    .io-field label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-sec);
+    }
+
+    .io-field input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      outline: none;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .slider-wrap {
+      margin-top: 6px;
+    }
+
+    input[type="range"].sim-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      outline: none;
+      cursor: pointer;
+      border: 1px solid var(--border);
+    }
+
+    input[type="range"].sim-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid var(--accent);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+      cursor: grab;
+      transition: transform 0.1s ease;
+    }
+
+    input[type="range"].sim-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+    }
+
+    input[type="range"].sim-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid var(--accent);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+      cursor: grab;
+    }
+
+    /* Slider Tick Pins */
+    .tick-track {
+      position: relative;
+      height: 32px;
+      margin-top: 4px;
+      user-select: none;
+    }
+
+    .tick-track.tall {
+      height: 54px;
+    }
+
+    .tick-pin {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      color: var(--text-sec);
+      font-family: var(--font-sans);
+    }
+
+    .tick-pin::before {
+      content: "";
+      width: 2px;
+      height: 6px;
+      background: var(--border-strong);
+      border-radius: 2px;
+      margin-bottom: 3px;
+    }
+
+    .tick-pin.active::before,
+    .tick-pin:hover::before {
+      background: var(--accent);
+    }
+
+    .tick-pin.tier-high {
+      top: 30px;
+    }
+
+    .tick-pin.tier-high::before {
+      position: absolute;
+      top: -30px;
+      left: 50%;
+      transform: translateX(-50%);
+      height: 30px;
+      margin-bottom: 0;
+    }
+
+    .tick-lbl {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 5px;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .tick-pin.active .tick-lbl,
+    .tick-pin:hover .tick-lbl {
+      background: var(--accent-soft);
+      border-color: #bfdbfe;
+      color: var(--accent);
+    }
+
+    /* Quick Preset Buttons */
+    .preset-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .preset-grid-1 {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .preset-btn {
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--text);
+      font-family: var(--font-sans);
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent-border);
+      background: #fff;
+    }
+
+    .preset-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: inset 0 0 0 1px #bfdbfe;
+    }
+
+    .preset-btn .p-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .preset-btn .p-sub {
+      font-size: 11px;
+      color: var(--text-sec);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+    }
+
+    .rw-single-line {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text-sec);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .rw-line-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Right Card: Chart & Pill Filters */
+    .chart-summary-line {
+      margin: 0 0 12px;
+      font-size: 13px;
+      color: var(--text-sec);
+      font-weight: 500;
+    }
+
+    .chart-summary-line strong {
+      color: var(--text);
+    }
+
+    .chart-stage {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #ffffff;
+      padding: 10px 10px 6px;
+    }
+
+    #iopsSvg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      z-index: 10;
+      background: rgba(15, 23, 42, 0.94);
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+      min-width: 165px;
+      display: none;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin: 12px 0 10px;
+      font-size: 12px;
+      color: var(--text-sec);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .legend-dash {
+      width: 16px;
+      height: 0;
+      border-top: 2px dashed currentColor;
+      display: inline-block;
+    }
+
+    /* Bottleneck Alert Strip */
+    .alert-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      margin-bottom: 14px;
+    }
+
+    .alert-strip.warn {
+      background: #fdf2f8;
+      border: 1px solid #fbcfe8;
+      color: #831843;
+    }
+
+    .alert-strip.ok {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #065f46;
+    }
+
+    .alert-strip.info {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+    }
+
+    .alert-chip {
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-style: italic;
+      white-space: nowrap;
+    }
+
+    /* Filter Box Below Chart */
+    .filter-box {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .filter-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .filter-group-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-sec);
+    }
+
+    .quick-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .mini-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Pill Checkboxes */
+    .pill-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.14s ease;
+    }
+
+    .pill-check:hover {
+      border-color: var(--accent-border);
+    }
+
+    .pill-check.active {
+      background: #e0f2fe;
+      border-color: #38bdf8;
+      color: #0f172a;
+    }
+
+    .pill-check input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    /* Interconnect Cluster (Master Checkbox + Individual Speed Pills) */
+    .fabric-clusters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .fabric-cluster {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+    }
+
+    .fabric-master {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      padding-right: 6px;
+      border-right: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .fabric-master input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    /* Link options: multipath ports + controller ceiling */
+    .link-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .inline-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sec);
+    }
+
+    .inline-field select,
+    .inline-field input {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      background: var(--bg-soft);
+      padding: 3px 6px;
+      outline: none;
+    }
+
+    .inline-field input { width: 120px; }
+
+    .model-note {
+      margin: 14px 0 0;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--bg-soft);
+      border: 1px dashed var(--border-strong);
+      font-size: 11.5px;
+      color: var(--text-sec);
+      line-height: 1.55;
+    }
+
+    .model-note strong { color: var(--text); }
+
+    @media (max-width: 1040px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .topbar, .layout { padding-left: 12px; padding-right: 12px; }
+      .preset-grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 17 9 11 13 15 21 7"></polyline>
+          <polyline points="16 7 21 7 21 12"></polyline>
+        </svg>
+      </div>
+      <div>
+        <h1>Trình Mô Phỏng IOPS Lưu Trữ (Storage IOPS Simulator)</h1>
+        <p>Tích chọn đường RAID, kích thước khối &amp; cổng mạng để đối chiếu trực tiếp trên biểu đồ</p>
+      </div>
+    </div>
+    <button type="button" class="btn-reset" id="btnReset">↺ Đặt lại mặc định</button>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT PANEL: 2 CORE SLIDERS -->
+    <section class="card controls-stack" aria-label="Thông số ổ đĩa và Workload">
+      <!-- Slider 1: Drive Read/Write & Base IOPS -->
+      <div>
+        <div class="section-head">
+          <h2 class="section-title">1. Thông số Ổ đĩa — Base IOPS</h2>
+          <span class="tag-pill" id="driveTypeTag">Samsung PM893 · SATA</span>
+        </div>
+
+        <div class="rw-inputs-2">
+          <div class="io-field read">
+            <label for="driveReadIopsInput">IOPS Đọc 4KB ngẫu nhiên</label>
+            <input type="number" id="driveReadIopsInput" min="10" max="5000000" step="1" value="98000" />
+          </div>
+          <div class="io-field write">
+            <label for="driveWriteIopsInput">IOPS Ghi 4KB ngẫu nhiên</label>
+            <input type="number" id="driveWriteIopsInput" min="10" max="5000000" step="1" value="30000" />
+          </div>
+        </div>
+
+        <div class="rw-inputs-2">
+          <div class="io-field" title="Băng thông tuần tự tối đa của ổ: giới hạn IOPS khi khối dữ liệu lớn (8/16 KB)">
+            <label for="driveReadMBpsInput">BW Đọc tuần tự (MB/s)</label>
+            <input type="number" id="driveReadMBpsInput" min="10" max="50000" step="1" value="550" />
+          </div>
+          <div class="io-field" title="Băng thông tuần tự tối đa của ổ: giới hạn IOPS khi khối dữ liệu lớn (8/16 KB)">
+            <label for="driveWriteMBpsInput">BW Ghi tuần tự (MB/s)</label>
+            <input type="number" id="driveWriteMBpsInput" min="10" max="50000" step="1" value="520" />
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:2px; font-size:12px; color:var(--text-sec);">
+          <span>Base IOPS/ổ (4KB, tại <span class="mono" id="baseRatioHint">70/30</span>):</span>
+          <strong class="mono" id="effectiveBaseDisplay" style="color:var(--text);">58,333 IOPS</strong>
+        </div>
+
+        <div class="slider-wrap">
+          <input type="range" class="sim-slider" id="baseIopsSlider" min="0" max="1000" step="1" aria-label="Thanh kéo Base IOPS per Drive" />
+          <div class="tick-track" id="baseIopsTicks"></div>
+        </div>
+
+        <div class="preset-grid-2" id="drivePresetBtns">
+          <button type="button" class="preset-btn" data-read="80" data-write="80" data-rbw="200" data-wbw="200">
+            <span class="p-top"><span>HDD 7.2K</span><span class="mono">80 / 80</span></span>
+            <span class="p-sub">Archive / SATA · ~200 MB/s</span>
+          </button>
+          <button type="button" class="preset-btn" data-read="150" data-write="150" data-rbw="250" data-wbw="250">
+            <span class="p-top"><span>HDD SAS</span><span class="mono">150 / 150</span></span>
+            <span class="p-sub">10K / 15K RPM · ~250 MB/s</span>
+          </button>
+          <button type="button" class="preset-btn active" data-read="98000" data-write="30000" data-rbw="550" data-wbw="520">
+            <span class="p-top"><span>Samsung PM893</span><span class="mono">98k / 30k</span></span>
+            <span class="p-sub">SSD SATA Ent. · 550 / 520 MB/s</span>
+          </button>
+          <button type="button" class="preset-btn" data-read="1000000" data-write="200000" data-rbw="6800" data-wbw="4000">
+            <span class="p-top"><span>Samsung PM9A3</span><span class="mono">1M / 200k</span></span>
+            <span class="p-sub">NVMe Gen4 · ~6.8 / 4 GB/s</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Slider 2: Workload Read/Write Ratio -->
+      <div>
+        <div class="section-head">
+          <h2 class="section-title">2. Workload Read / Write Ratio</h2>
+          <span class="tag-pill mono" id="rwTag">70% Đọc / 30% Ghi</span>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-bottom:2px;">
+          <span style="color:#0284c7;">Đọc: <span class="mono" id="readPctLabel">70%</span></span>
+          <span style="color:#d97706;">Ghi: <span class="mono" id="writePctLabel">30%</span></span>
+        </div>
+
+        <div class="slider-wrap">
+          <input type="range" class="sim-slider" id="rwSlider" min="0" max="100" step="1" value="70" aria-label="Thanh kéo Workload Read/Write Ratio" />
+          <div class="tick-track tall" id="rwTicks"></div>
+        </div>
+
+        <div class="rw-single-line">
+          <div class="rw-line-row">
+            <span>Base IOPS / 1 ổ (4KB, tại <span class="mono" id="rwSplitRatio">70/30</span>):</span>
+            <strong class="mono" id="singleDriveSplit">58,333 IOPS</strong>
+          </div>
+          <div class="rw-line-row" style="border-top:1px dashed var(--border); padding-top:4px;" title="IOPS ổ = min(IOPS 4KB datasheet, băng thông tuần tự ÷ block). ↓ = bị giới hạn bởi băng thông">
+            <span>IOPS ổ theo block (Đọc / Ghi):</span>
+            <strong class="mono" id="driveBlockIops">4KB: 98k / 30k</strong>
+          </div>
+          <div class="rw-line-row" style="border-top:1px dashed var(--border); padding-top:4px;">
+            <span>Hiệu dụng / ổ (sau RAID penalty, <span class="mono" id="effHint">16 ổ, 4KB</span>):</span>
+            <strong class="mono" id="singleDriveEffective">R10: 36,842 · R5: 30,061 · R6: 21,586</strong>
+          </div>
+        </div>
+
+        <div class="preset-grid-1" id="rwPresetBtns">
+          <button type="button" class="preset-btn" data-read="80">
+            <span class="p-top"><span>Máy chủ File Server / Web Server</span><span class="mono" style="color:#0284c7;">80% / 20%</span></span>
+          </button>
+          <button type="button" class="preset-btn active" data-read="70">
+            <span class="p-top"><span>Phần mềm Kế toán / ERP / Database chuẩn</span><span class="mono" style="color:#059669;">70% / 30%</span></span>
+          </button>
+          <button type="button" class="preset-btn" data-read="50">
+            <span class="p-top"><span>Ảo hóa nặng (VDI) / Database giao dịch tần suất cao</span><span class="mono" style="color:#d97706;">50% / 50%</span></span>
+          </button>
+          <button type="button" class="preset-btn" data-read="10">
+            <span class="p-top"><span>Máy chủ ghi Log / Camera CCTV / Đích chứa Backup</span><span class="mono" style="color:#db2777;">10% / 90%</span></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: LINE CHART + CHECKBOXES -->
+    <section class="card" aria-label="Biểu đồ đường IOPS và bộ lọc">
+      <p class="chart-summary-line" id="chartSummaryLine"></p>
+
+      <div class="chart-stage" id="chartStage">
+        <svg id="iopsSvg" viewBox="0 0 820 360" role="img" aria-label="Biểu đồ đường tổng IOPS theo số lượng ổ đĩa"></svg>
+        <div class="chart-tooltip" id="chartTooltip"></div>
+      </div>
+
+      <div class="legend-row" id="legendRow"></div>
+
+      <div class="alert-strip ok" id="alertStrip"></div>
+
+      <!-- Checkboxes: Tích gì hiện đó -->
+      <div class="filter-box">
+        <!-- Group 1: Block Size -->
+        <div>
+          <div class="filter-group-head">
+            <span class="filter-group-title">Nhóm 1: Kích thước khối dữ liệu (blockSizeKB)</span>
+            <div class="quick-actions">
+              <button type="button" class="mini-btn" id="btnAllBlocks">Bật tất cả</button>
+              <button type="button" class="mini-btn" id="btnOnly4K">Chỉ 4 KB</button>
+            </div>
+          </div>
+          <div class="pill-row" id="blockCheckGroup">
+            <label class="pill-check active">
+              <input type="checkbox" name="blockSize" value="4" checked />
+              <span class="mono">4 KB</span>
+            </label>
+            <label class="pill-check">
+              <input type="checkbox" name="blockSize" value="8" />
+              <span class="mono">8 KB</span>
+            </label>
+            <label class="pill-check">
+              <input type="checkbox" name="blockSize" value="16" />
+              <span class="mono">16 KB</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Group 2: RAID Levels -->
+        <div>
+          <div class="filter-group-head">
+            <span class="filter-group-title">Nhóm 2: Chuẩn RAID (Nét liền)</span>
+            <div class="quick-actions">
+              <button type="button" class="mini-btn" id="btnAllRaids">Bật tất cả</button>
+              <button type="button" class="mini-btn" id="btnOnlyRaids">Chỉ hiện RAID</button>
+            </div>
+          </div>
+          <div class="pill-row" id="raidCheckGroup">
+            <label class="pill-check">
+              <input type="checkbox" name="raid" value="RAID0" />
+              <span class="legend-dot" style="background:var(--raid0);"></span>
+              <span>RAID 0</span>
+            </label>
+            <label class="pill-check active">
+              <input type="checkbox" name="raid" value="RAID10" checked />
+              <span class="legend-dot" style="background:var(--raid10);"></span>
+              <span>RAID 10</span>
+            </label>
+            <label class="pill-check">
+              <input type="checkbox" name="raid" value="RAID5" />
+              <span class="legend-dot" style="background:var(--raid5);"></span>
+              <span>RAID 5</span>
+            </label>
+            <label class="pill-check active">
+              <input type="checkbox" name="raid" value="RAID6" checked />
+              <span class="legend-dot" style="background:var(--raid6);"></span>
+              <span>RAID 6</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Group 3: SAN / Network Ceilings -->
+        <div>
+          <div class="filter-group-head">
+            <span class="filter-group-title">Nhóm 3: Trần kết nối iSCSI (nét đứt), FC (nét chấm) &amp; controller (gạch-chấm)</span>
+            <div class="quick-actions">
+              <button type="button" class="mini-btn" id="btnAllLinks">Bật tất cả cổng</button>
+              <button type="button" class="mini-btn" id="btnClearLinks">Ẩn cổng mạng</button>
+            </div>
+          </div>
+
+          <div class="fabric-clusters" id="fabricCheckGroup">
+            <div class="fabric-cluster">
+              <label class="fabric-master" title="Bật/tắt cả 10GbE và 25GbE">
+                <input type="checkbox" id="masterIscsi" checked />
+                <span>iSCSI 10/25GbE</span>
+              </label>
+              <label class="pill-check active">
+                <input type="checkbox" name="link" value="iscsi10" checked />
+                <svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true" style="color:var(--iscsi10);flex-shrink:0;"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="2.2" stroke-dasharray="7 4"/></svg>
+                <span>10GbE</span>
+              </label>
+              <label class="pill-check active">
+                <input type="checkbox" name="link" value="iscsi25" checked />
+                <svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true" style="color:var(--iscsi25);flex-shrink:0;"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="2.2" stroke-dasharray="7 4"/></svg>
+                <span>25GbE</span>
+              </label>
+            </div>
+
+            <div class="fabric-cluster">
+              <label class="fabric-master" title="Bật/tắt cả FC 16Gb và FC 32Gb">
+                <input type="checkbox" id="masterFc" checked />
+                <span>FC 16/32Gb</span>
+              </label>
+              <label class="pill-check active">
+                <input type="checkbox" name="link" value="fc16" checked />
+                <svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true" style="color:var(--fc16);flex-shrink:0;"><line x1="2" y1="4" x2="20" y2="4" stroke="currentColor" stroke-width="2.8" stroke-dasharray="0.6 5.4" stroke-linecap="round"/></svg>
+                <span>FC 16Gb</span>
+              </label>
+              <label class="pill-check active">
+                <input type="checkbox" name="link" value="fc32" checked />
+                <svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true" style="color:var(--fc32);flex-shrink:0;"><line x1="2" y1="4" x2="20" y2="4" stroke="currentColor" stroke-width="2.8" stroke-dasharray="0.6 5.4" stroke-linecap="round"/></svg>
+                <span>FC 32Gb</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="link-options">
+            <label class="inline-field" title="Số cổng hoạt động song song (multipath active-active). Trần mạng nhân theo số cổng.">
+              Số cổng (multipath):
+              <select id="portsSelect">
+                <option value="1">1 cổng</option>
+                <option value="2">2 cổng</option>
+                <option value="4">4 cổng</option>
+              </select>
+            </label>
+            <label class="inline-field" title="Giới hạn IOPS của controller RAID / storage processor. Đặt 0 để bỏ qua.">
+              Trần controller (IOPS, 0 = bỏ qua):
+              <input type="number" id="ctrlIopsInput" min="0" max="100000000" step="1000" value="0" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <p class="model-note">
+        <strong>Giả định mô hình:</strong>
+        IOPS ổ lấy từ datasheet (4KB ngẫu nhiên, queue depth cao); ở block lớn hơn bị giới hạn bởi băng thông tuần tự của ổ.
+        RAID tính penalty cho <em>ghi ngẫu nhiên nhỏ</em>; RAID 5/6 chọn cách rẻ hơn giữa đọc-sửa-ghi và ghi tái tạo. Mô hình không tính write-back cache hay ghi full-stripe.
+        Trần mạng tính theo <em>full-duplex</em>: dữ liệu đọc và ghi đi hai chiều riêng, nên trần = băng thông ÷ (block × max(%Đọc, %Ghi)); hiệu suất giao thức iSCSI 92%, FC 95%.
+        Kết quả là <strong>trần lý thuyết</strong>; ứng dụng chạy queue depth thấp chỉ đạt khoảng QD ÷ độ trễ.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. DOMAIN SPECS
+      // =========================================================================
+      const DRIVE_COUNTS = [2, 3, 4, 6, 8, 10, 12, 14, 16];
+      const X_MIN = DRIVE_COUNTS[0];
+      const X_MAX = DRIVE_COUNTS[DRIVE_COUNTS.length - 1];
+
+      // Ghi ngẫu nhiên nhỏ (1 strip) trên RAID parity: n ổ, p ổ parity, k = n - p ổ dữ liệu.
+      //  - Đọc-sửa-ghi (RMW): đọc data cũ + p parity, ghi data + p parity
+      //  - Ghi tái tạo (reconstruct-write): đọc k-1 strip dữ liệu còn lại, ghi data + p parity
+      // Controller / mdraid chọn cách rẻ hơn → chỉ khác biệt ở mảng hẹp (RAID 5 3 ổ, RAID 6 4–5 ổ).
+      function parityWriteCost(n, p) {
+        const k = n - p;
+        return { reads: Math.min(1 + p, k - 1), writes: 1 + p };
+      }
+
+      const RAID_SPECS = {
+        RAID0:  { key: 'RAID0',  name: 'RAID 0',  color: '#3b82f6', isValid: (n) => n >= 2,                writeCost: () => ({ reads: 0, writes: 1 }) },
+        RAID10: { key: 'RAID10', name: 'RAID 10', color: '#10b981', isValid: (n) => n >= 4 && n % 2 === 0, writeCost: () => ({ reads: 0, writes: 2 }) },
+        RAID5:  { key: 'RAID5',  name: 'RAID 5',  color: '#c27803', isValid: (n) => n >= 3,                writeCost: (n) => parityWriteCost(n, 1) },
+        RAID6:  { key: 'RAID6',  name: 'RAID 6',  color: '#c026d3', isValid: (n) => n >= 4,                writeCost: (n) => parityWriteCost(n, 2) }
+      };
+
+      // lineMBps: tốc độ dữ liệu danh định MỖI CHIỀU (MB/s thập phân, đã trừ mã hóa đường truyền).
+      // efficiency: phần còn lại sau overhead giao thức
+      //   iSCSI: Ethernet/IP/TCP + iSCSI PDU (MTU 1500 ≈ 94%, thêm PDU lệnh/phản hồi cho mỗi I/O 4KB) → 0.92
+      //   FC:    header/CRC khung FC + khung FCP_CMND/XFER_RDY/RSP mỗi I/O → 0.95
+      const LINK_SPECS = {
+        iscsi10: { id: 'iscsi10', family: 'iscsi', name: '10GbE',   lineMBps: 1250, efficiency: 0.92, color: '#5b6b8c' },
+        iscsi25: { id: 'iscsi25', family: 'iscsi', name: '25GbE',   lineMBps: 3125, efficiency: 0.92, color: '#0284c7' },
+        fc16:    { id: 'fc16',    family: 'fc',    name: 'FC 16Gb', lineMBps: 1600, efficiency: 0.95, color: '#65a30d' },
+        fc32:    { id: 'fc32',    family: 'fc',    name: 'FC 32Gb', lineMBps: 3200, efficiency: 0.95, color: '#6366f1' }
+      };
+      const LINK_ORDER = ['iscsi10', 'iscsi25', 'fc16', 'fc32'];
+
+      const CTRL_SPEC = { id: 'ctrl', family: 'ctrl', name: 'Controller', color: '#b91c1c' };
+
+      // Băng thông tuần tự là giá trị xấp xỉ theo datasheet; người dùng có thể chỉnh trực tiếp.
+      const DRIVE_PRESETS = [
+        { key: 'hdd7k',  tag: 'HDD 7.2K',             readIops: 80,      writeIops: 80,     readMBps: 200,  writeMBps: 200 },
+        { key: 'hdd15k', tag: 'HDD SAS',              readIops: 150,     writeIops: 150,    readMBps: 250,  writeMBps: 250 },
+        { key: 'pm893',  tag: 'Samsung PM893 · SATA', readIops: 98000,   writeIops: 30000,  readMBps: 550,  writeMBps: 520 },
+        { key: 'pm9a3',  tag: 'Samsung PM9A3 · NVMe', readIops: 1000000, writeIops: 200000, readMBps: 6800, writeMBps: 4000 }
+      ];
+
+      const BASE_IOPS_TICKS = [
+        { label: 'HDD',           preset: DRIVE_PRESETS[1], title: 'HDD SAS Enterprise (150 Đọc / 150 Ghi)' },
+        { label: 'SSD SATA Ent.', preset: DRIVE_PRESETS[2], title: 'Samsung PM893 SATA (98k Đọc / 30k Ghi)' },
+        { label: 'SSD NVME',      preset: DRIVE_PRESETS[3], title: 'Samsung PM9A3 NVMe (1M Đọc / 200k Ghi)' }
+      ];
+
+      // Khi kéo thanh Base IOPS: tạo ổ "tổng hợp" theo nhóm, với tỉ lệ Đọc/Ghi k và băng thông điển hình.
+      const DRIVE_TIERS = [
+        { below: 1000,     k: 1,             readMBps: 250,  writeMBps: 250 },
+        { below: 150001,   k: 98000 / 30000, readMBps: 550,  writeMBps: 520 },
+        { below: Infinity, k: 5,             readMBps: 6800, writeMBps: 4000 }
+      ];
+
+      const RW_TICKS = [
+        { read: 10, label: '10/90', tier: 'tier-low',  title: 'Log / CCTV / Backup (10% Đọc / 90% Ghi)' },
+        { read: 50, label: '50/50', tier: 'tier-low',  title: 'VDI / Database giao dịch cao (50% Đọc / 50% Ghi)' },
+        { read: 70, label: '70/30', tier: 'tier-low',  title: 'Kế toán / ERP / DB chuẩn (70% Đọc / 30% Ghi)' },
+        { read: 80, label: '80/20', tier: 'tier-high', title: 'File Server / Web Server (80% Đọc / 20% Ghi)' }
+      ];
+
+      // Hình điểm đánh dấu theo block size (khi so sánh nhiều block cùng lúc)
+      const BLOCK_STYLE = {
+        4:  { shape: 'circle',  opacity: 1 },
+        8:  { shape: 'square',  opacity: 0.8 },
+        16: { shape: 'diamond', opacity: 0.62 }
+      };
+
+      const DEFAULT_STATE = {
+        driveReadIops: 98000,
+        driveWriteIops: 30000,
+        driveReadMBps: 550,
+        driveWriteMBps: 520,
+        readPct: 70,
+        blockSizes: [4],
+        raids: ['RAID10', 'RAID6'],
+        links: ['iscsi10', 'iscsi25', 'fc16', 'fc32'],
+        ports: 1,
+        ctrlIops: 0,
+        inspectDrives: 16
+      };
+
+      let state = structuredClone(DEFAULT_STATE);
+
+      // =========================================================================
+      // 2. FORMULAS, SCALE & FORMATTING
+      // =========================================================================
+      function sliderToIops(t) {
+        const c = Math.max(0, Math.min(1000, Number(t)));
+        if (c <= 333) return 50 * Math.pow(1000 / 50, c / 333);
+        if (c <= 667) return 1000 * Math.pow(100000 / 1000, (c - 333) / 334);
+        return 100000 * Math.pow(1000000 / 100000, (c - 667) / 333);
+      }
+
+      function iopsToSlider(v) {
+        const c = Math.max(50, Math.min(1000000, Number(v) || 50));
+        if (c <= 1000) return 333 * (Math.log(c / 50) / Math.log(1000 / 50));
+        if (c <= 100000) return 333 + 334 * (Math.log(c / 1000) / Math.log(100000 / 1000));
+        return 667 + 333 * (Math.log(c / 100000) / Math.log(1000000 / 100000));
+      }
+
+      function roundDraggedIops(raw) {
+        if (raw < 300) return Math.round(raw / 5) * 5;
+        if (raw < 2000) return Math.round(raw / 10) * 10;
+        if (raw < 20000) return Math.round(raw / 250) * 250;
+        if (raw < 150000) return Math.round(raw / 1000) * 1000;
+        return Math.round(raw / 5000) * 5000;
+      }
+
+      // Trung bình điều hòa có trọng số: thời gian phục vụ trung bình = R/IOPS_đọc + W/IOPS_ghi
+      function calcEffectiveBaseIops(readIops, writeIops, R, W) {
+        return 1 / (R / readIops + W / writeIops);
+      }
+
+      // IOPS ổ ở block b = min(IOPS datasheet 4KB, băng thông tuần tự ÷ b). Block tính bằng KiB.
+      function driveIopsAtBlock(drive, blockKB) {
+        const bytes = blockKB * 1024;
+        const readBw = (drive.readMBps * 1e6) / bytes;
+        const writeBw = (drive.writeMBps * 1e6) / bytes;
+        return {
+          blockKB,
+          read: Math.min(drive.readIops, readBw),
+          write: Math.min(drive.writeIops, writeBw),
+          readCapped: readBw < drive.readIops,
+          writeCapped: writeBw < drive.writeIops
+        };
+      }
+
+      // IOPS host của mảng n ổ: mỗi I/O host sinh ra (R + W·reads) lần đọc nền và W·writes lần ghi nền,
+      // chia đều trên n ổ.
+      function calcRaidArrayIops(n, readIops, writeIops, R, W, spec) {
+        const c = spec.writeCost(n);
+        return n / ((R + W * c.reads) / readIops + (W * c.writes) / writeIops);
+      }
+
+      // Full-duplex: dữ liệu đọc (target → host) và ghi (host → target) đi hai chiều riêng,
+      // nên chiều bận nhất quyết định trần: IOPS = băng thông mỗi chiều ÷ (block × max(R, W)).
+      function linkCeilingIops(link, blockKB, R, W, ports) {
+        const bytesPerSecPerDir = link.lineMBps * 1e6 * link.efficiency * ports;
+        return bytesPerSecPerDir / (blockKB * 1024 * Math.max(R, W));
+      }
+
+      function driveFromState() {
+        return {
+          readIops: state.driveReadIops,
+          writeIops: state.driveWriteIops,
+          readMBps: state.driveReadMBps,
+          writeMBps: state.driveWriteMBps
+        };
+      }
+
+      function sameDrive(a, b) {
+        return a.readIops === b.readIops && a.writeIops === b.writeIops &&
+          a.readMBps === b.readMBps && a.writeMBps === b.writeMBps;
+      }
+
+      function driveFromDataset(ds) {
+        return {
+          readIops: Number(ds.read),
+          writeIops: Number(ds.write),
+          readMBps: Number(ds.rbw),
+          writeMBps: Number(ds.wbw)
+        };
+      }
+
+      function applyDrive(d) {
+        state.driveReadIops = d.readIops;
+        state.driveWriteIops = d.writeIops;
+        state.driveReadMBps = d.readMBps;
+        state.driveWriteMBps = d.writeMBps;
+      }
+
+      function classifyDrive(drive, effectiveBase) {
+        const matched = DRIVE_PRESETS.find((p) => sameDrive(p, drive));
+        if (matched) return matched.tag;
+        if (effectiveBase < 1000) return 'Tùy chỉnh · HDD';
+        if (effectiveBase <= 150000) return 'Tùy chỉnh · SSD SATA';
+        return 'Tùy chỉnh · NVMe';
+      }
+
+      function fmtInt(n) {
+        return Math.round(n).toLocaleString('en-US');
+      }
+
+      function fmtCompact(v) {
+        if (v === 0) return '0';
+        if (v >= 1000000) {
+          const m = v / 1000000;
+          return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+        }
+        if (v >= 1000) {
+          const k = v / 1000;
+          return `${Number.isInteger(k) ? k : (k >= 10 ? Math.round(k) : k.toFixed(1))}k`;
+        }
+        return String(Math.round(v));
+      }
+
+      function fmtMBps(iops, blockKB) {
+        const mbps = (iops * blockKB * 1024) / 1e6;
+        return mbps >= 1000 ? `${(mbps / 1000).toFixed(2)} GB/s` : `${Math.round(mbps)} MB/s`;
+      }
+
+      function niceCeil(val) {
+        if (val <= 0) return 1000;
+        const exp = Math.floor(Math.log10(val));
+        const pow = Math.pow(10, exp);
+        const frac = val / pow;
+        const steps = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+        const chosen = steps.find((s) => s >= frac) || 10;
+        return chosen * pow;
+      }
+
+      // =========================================================================
+      // 3. CHART COMPUTATION
+      // =========================================================================
+      function computeChartData() {
+        const R = state.readPct / 100;
+        const W = 1 - R;
+        const drive = driveFromState();
+        const effectiveBase = Math.round(calcEffectiveBaseIops(drive.readIops, drive.writeIops, R, W));
+        const driveTag = classifyDrive(drive, effectiveBase);
+
+        const sortedBlocks = [...state.blockSizes].sort((a, b) => a - b);
+        // Không chọn block nào: vẫn vẽ RAID theo IOPS datasheet 4KB
+        const raidBlocks = sortedBlocks.length > 0 ? sortedBlocks : [4];
+        const multiBlock = raidBlocks.length > 1;
+        const blockDrive = raidBlocks.map((b) => driveIopsAtBlock(drive, b));
+
+        const activeRaids = ['RAID0', 'RAID10', 'RAID5', 'RAID6']
+          .filter((k) => state.raids.includes(k))
+          .map((k) => RAID_SPECS[k]);
+
+        const raidSeries = [];
+        for (const spec of activeRaids) {
+          for (const bd of blockDrive) {
+            const points = [];
+            for (const n of DRIVE_COUNTS) {
+              if (!spec.isValid(n)) continue;
+              points.push({ drives: n, iops: Math.round(calcRaidArrayIops(n, bd.read, bd.write, R, W, spec)) });
+            }
+            raidSeries.push({
+              spec,
+              blockKB: bd.blockKB,
+              label: multiBlock ? `${spec.name} · ${bd.blockKB}KB` : spec.name,
+              points
+            });
+          }
+        }
+
+        const activeLinks = LINK_ORDER.filter((id) => state.links.includes(id)).map((id) => LINK_SPECS[id]);
+
+        const ceilings = [];
+        for (const link of activeLinks) {
+          for (const blockKB of sortedBlocks) {
+            const iops = Math.round(linkCeilingIops(link, blockKB, R, W, state.ports));
+            const base = `${state.ports}x ${link.name}`;
+            const title = multiBlock ? `${base} (${blockKB}KB)` : base;
+            ceilings.push({
+              id: `${link.id}-${blockKB}`,
+              link,
+              blockKB,
+              iops,
+              label: `${title}: ${fmtCompact(iops)}`,
+              shortName: title
+            });
+          }
+        }
+
+        if (state.ctrlIops > 0) {
+          ceilings.push({
+            id: 'ctrl',
+            link: CTRL_SPEC,
+            blockKB: null, // áp dụng cho mọi block
+            iops: state.ctrlIops,
+            label: `Controller: ${fmtCompact(state.ctrlIops)}`,
+            shortName: 'Trần controller'
+          });
+        }
+
+        // Smart Y-axis scaling: keep HDD curves readable even when 10GbE/FC lines are checked
+        const maxRaidIops = raidSeries.reduce(
+          (acc, s) => Math.max(acc, ...s.points.map((p) => p.iops)),
+          0
+        );
+        const maxCeilingIops = ceilings.reduce((acc, c) => Math.max(acc, c.iops), 0);
+
+        let rawYMax = 100000;
+        if (maxRaidIops > 0) {
+          const inFrameCeilings = ceilings
+            .filter((c) => c.iops <= maxRaidIops * 2.2)
+            .map((c) => c.iops);
+          rawYMax = Math.max(maxRaidIops * 1.15, ...inFrameCeilings, 100);
+        } else if (maxCeilingIops > 0) {
+          rawYMax = maxCeilingIops * 1.15;
+        }
+
+        const yMax = niceCeil(rawYMax);
+        const visibleCeilings = ceilings.filter((c) => c.iops <= yMax);
+        const offScaleCeilings = ceilings.filter((c) => c.iops > yMax);
+
+        return {
+          R,
+          W,
+          drive,
+          effectiveBase,
+          driveTag,
+          sortedBlocks,
+          raidBlocks,
+          multiBlock,
+          blockDrive,
+          raidSeries,
+          ceilings,
+          visibleCeilings,
+          offScaleCeilings,
+          yMax
+        };
+      }
+
+      // =========================================================================
+      // 4. DOM REFERENCES & STATIC TICKS
+      // =========================================================================
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        driveReadIopsInput: $('driveReadIopsInput'),
+        driveWriteIopsInput: $('driveWriteIopsInput'),
+        driveReadMBpsInput: $('driveReadMBpsInput'),
+        driveWriteMBpsInput: $('driveWriteMBpsInput'),
+        baseRatioHint: $('baseRatioHint'),
+        effectiveBaseDisplay: $('effectiveBaseDisplay'),
+        baseIopsSlider: $('baseIopsSlider'),
+        baseIopsTicks: $('baseIopsTicks'),
+        driveTypeTag: $('driveTypeTag'),
+        drivePresetBtns: $('drivePresetBtns'),
+
+        rwSlider: $('rwSlider'),
+        rwTicks: $('rwTicks'),
+        rwTag: $('rwTag'),
+        readPctLabel: $('readPctLabel'),
+        writePctLabel: $('writePctLabel'),
+        rwSplitRatio: $('rwSplitRatio'),
+        singleDriveSplit: $('singleDriveSplit'),
+        driveBlockIops: $('driveBlockIops'),
+        effHint: $('effHint'),
+        singleDriveEffective: $('singleDriveEffective'),
+        rwPresetBtns: $('rwPresetBtns'),
+
+        chartSummaryLine: $('chartSummaryLine'),
+        chartStage: $('chartStage'),
+        iopsSvg: $('iopsSvg'),
+        chartTooltip: $('chartTooltip'),
+        legendRow: $('legendRow'),
+        alertStrip: $('alertStrip'),
+
+        blockCheckGroup: $('blockCheckGroup'),
+        raidCheckGroup: $('raidCheckGroup'),
+        fabricCheckGroup: $('fabricCheckGroup'),
+        masterIscsi: $('masterIscsi'),
+        masterFc: $('masterFc'),
+        portsSelect: $('portsSelect'),
+        ctrlIopsInput: $('ctrlIopsInput'),
+
+        btnReset: $('btnReset'),
+        btnAllBlocks: $('btnAllBlocks'),
+        btnOnly4K: $('btnOnly4K'),
+        btnAllRaids: $('btnAllRaids'),
+        btnOnlyRaids: $('btnOnlyRaids'),
+        btnAllLinks: $('btnAllLinks'),
+        btnClearLinks: $('btnClearLinks')
+      };
+
+      function buildTicks() {
+        // Vị trí vạch được tính lại theo tỉ lệ R/W hiện tại trong renderControls()
+        els.baseIopsTicks.innerHTML = BASE_IOPS_TICKS.map((t) => {
+          const p = t.preset;
+          return `<button type="button" class="tick-pin" data-read="${p.readIops}" data-write="${p.writeIops}" data-rbw="${p.readMBps}" data-wbw="${p.writeMBps}" title="${t.title}"><span class="tick-lbl">${t.label}</span></button>`;
+        }).join('');
+
+        els.rwTicks.innerHTML = RW_TICKS.map((t) =>
+          `<button type="button" class="tick-pin ${t.tier}" style="left:${t.read}%;" data-read="${t.read}" title="${t.title}"><span class="tick-lbl mono">${t.label}</span></button>`
+        ).join('');
+      }
+
+      // =========================================================================
+      // 5. RENDERING
+      // =========================================================================
+      const PLOT = { left: 66, right: 794, top: 24, bottom: 312 };
+      const PLOT_W = PLOT.right - PLOT.left;
+      const PLOT_H = PLOT.bottom - PLOT.top;
+
+      // Trục X tuyến tính theo số ổ, để mức tăng tuyến tính hiện thành đường thẳng
+      function xForDrives(n) {
+        return PLOT.left + ((n - X_MIN) / (X_MAX - X_MIN)) * PLOT_W;
+      }
+
+      function yForIops(iops, yMax) {
+        return PLOT.bottom - (Math.max(0, iops) / yMax) * PLOT_H;
+      }
+
+      function markerSvg(blockKB, cx, cy, color, opacity) {
+        const shape = (BLOCK_STYLE[blockKB] || BLOCK_STYLE[4]).shape;
+        const common = `fill="#ffffff" stroke="${color}" stroke-width="2.6" opacity="${opacity}"`;
+        if (shape === 'square') {
+          return `<rect x="${(cx - 4.5).toFixed(1)}" y="${(cy - 4.5).toFixed(1)}" width="9" height="9" ${common} />`;
+        }
+        if (shape === 'diamond') {
+          return `<polygon points="${cx.toFixed(1)},${(cy - 6).toFixed(1)} ${(cx + 6).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + 6).toFixed(1)} ${(cx - 6).toFixed(1)},${cy.toFixed(1)}" ${common} />`;
+        }
+        return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" ${common} />`;
+      }
+
+      function setInputValue(input, value) {
+        if (document.activeElement !== input) input.value = value;
+      }
+
+      function renderControls(data) {
+        const writePct = 100 - state.readPct;
+        const ratioText = `${state.readPct}/${writePct}`;
+
+        // Drive inputs & Base IOPS slider
+        setInputValue(els.driveReadIopsInput, state.driveReadIops);
+        setInputValue(els.driveWriteIopsInput, state.driveWriteIops);
+        setInputValue(els.driveReadMBpsInput, state.driveReadMBps);
+        setInputValue(els.driveWriteMBpsInput, state.driveWriteMBps);
+        els.baseRatioHint.textContent = ratioText;
+        els.effectiveBaseDisplay.textContent = `${fmtInt(data.effectiveBase)} IOPS`;
+
+        const sVal = Math.round(iopsToSlider(data.effectiveBase));
+        els.baseIopsSlider.value = sVal;
+        const sPct = (sVal / 10).toFixed(2);
+        els.baseIopsSlider.style.background = `linear-gradient(90deg, var(--accent) 0%, var(--accent) ${sPct}%, var(--bg-input) ${sPct}%, var(--bg-input) 100%)`;
+        els.driveTypeTag.textContent = data.driveTag;
+
+        els.baseIopsTicks.querySelectorAll('.tick-pin').forEach((el) => {
+          const d = driveFromDataset(el.dataset);
+          const base = calcEffectiveBaseIops(d.readIops, d.writeIops, data.R, data.W);
+          el.style.left = `${(iopsToSlider(base) / 10).toFixed(2)}%`;
+          el.classList.toggle('active', sameDrive(d, data.drive));
+        });
+        els.drivePresetBtns.querySelectorAll('.preset-btn').forEach((el) => {
+          el.classList.toggle('active', sameDrive(driveFromDataset(el.dataset), data.drive));
+        });
+
+        // R/W slider
+        els.rwSlider.value = state.readPct;
+        els.rwSlider.style.background = `linear-gradient(90deg, #0284c7 0%, #0284c7 ${state.readPct}%, #f59e0b ${state.readPct}%, #f59e0b 100%)`;
+        els.rwTag.textContent = `${state.readPct}% Đọc / ${writePct}% Ghi`;
+        els.readPctLabel.textContent = `${state.readPct}%`;
+        els.writePctLabel.textContent = `${writePct}%`;
+
+        els.rwSplitRatio.textContent = ratioText;
+        els.singleDriveSplit.textContent = `${fmtInt(data.effectiveBase)} IOPS`;
+
+        els.driveBlockIops.textContent = data.blockDrive
+          .map((bd) => `${bd.blockKB}KB: ${fmtCompact(bd.read)}${bd.readCapped ? '↓' : ''} / ${fmtCompact(bd.write)}${bd.writeCapped ? '↓' : ''}`)
+          .join(' · ');
+
+        const n = state.inspectDrives;
+        const bd0 = data.blockDrive[0];
+        els.effHint.textContent = `${n} ổ, ${bd0.blockKB}KB`;
+        const eff = (spec) => (spec.isValid(n)
+          ? fmtInt(calcRaidArrayIops(n, bd0.read, bd0.write, data.R, data.W, spec) / n)
+          : '—');
+        els.singleDriveEffective.textContent = `R10: ${eff(RAID_SPECS.RAID10)} · R5: ${eff(RAID_SPECS.RAID5)} · R6: ${eff(RAID_SPECS.RAID6)}`;
+
+        els.rwTicks.querySelectorAll('.tick-pin').forEach((el) => {
+          el.classList.toggle('active', Number(el.dataset.read) === state.readPct);
+        });
+        els.rwPresetBtns.querySelectorAll('.preset-btn').forEach((el) => {
+          el.classList.toggle('active', Number(el.dataset.read) === state.readPct);
+        });
+
+        // Checkboxes
+        els.blockCheckGroup.querySelectorAll('input[name="blockSize"]').forEach((cb) => {
+          const checked = state.blockSizes.includes(Number(cb.value));
+          cb.checked = checked;
+          cb.closest('.pill-check').classList.toggle('active', checked);
+        });
+
+        els.raidCheckGroup.querySelectorAll('input[name="raid"]').forEach((cb) => {
+          const checked = state.raids.includes(cb.value);
+          cb.checked = checked;
+          cb.closest('.pill-check').classList.toggle('active', checked);
+        });
+
+        els.fabricCheckGroup.querySelectorAll('input[name="link"]').forEach((cb) => {
+          const checked = state.links.includes(cb.value);
+          cb.checked = checked;
+          cb.closest('.pill-check').classList.toggle('active', checked);
+        });
+
+        // Master checkboxes (checked / indeterminate)
+        const iscsiCount = ['iscsi10', 'iscsi25'].filter((id) => state.links.includes(id)).length;
+        els.masterIscsi.checked = iscsiCount === 2;
+        els.masterIscsi.indeterminate = iscsiCount === 1;
+
+        const fcCount = ['fc16', 'fc32'].filter((id) => state.links.includes(id)).length;
+        els.masterFc.checked = fcCount === 2;
+        els.masterFc.indeterminate = fcCount === 1;
+
+        els.portsSelect.value = String(state.ports);
+        setInputValue(els.ctrlIopsInput, state.ctrlIops);
+      }
+
+      function ceilingLineStyle(family) {
+        if (family === 'fc') return 'stroke-width="2.8" stroke-dasharray="0.6 6.4" stroke-linecap="round"';
+        if (family === 'ctrl') return 'stroke-width="2.2" stroke-dasharray="14 4 2 4"';
+        return 'stroke-width="2.2" stroke-dasharray="11 6"';
+      }
+
+      function renderSvgChart(data) {
+        const writePct = 100 - state.readPct;
+        const blockText = data.sortedBlocks.length > 0
+          ? data.sortedBlocks.map((b) => `${b}KB`).join(', ')
+          : 'Chưa chọn (RAID tính ở 4KB)';
+
+        els.chartSummaryLine.innerHTML =
+          `Cấu hình hiện tại: <strong>${fmtInt(data.effectiveBase)} IOPS/ổ @4KB</strong> (Đọc ${fmtCompact(state.driveReadIops)} / Ghi ${fmtCompact(state.driveWriteIops)} · ${data.driveTag}) · ` +
+          `<strong>${state.readPct}% Đọc / ${writePct}% Ghi</strong> · Khối dữ liệu: <strong>${blockText}</strong> · ` +
+          `Mạng: <strong>${state.ports} cổng, full-duplex</strong>`;
+
+        const svgParts = [];
+
+        // 1. Horizontal Gridlines & Y-Axis Labels
+        for (let i = 0; i <= 4; i++) {
+          const val = (data.yMax * i) / 4;
+          const y = yForIops(val, data.yMax);
+          svgParts.push(
+            `<line x1="${PLOT.left}" y1="${y.toFixed(1)}" x2="${PLOT.right}" y2="${y.toFixed(1)}" stroke="${i === 0 ? '#cbd5e1' : '#eef2f6'}" stroke-width="1" />`
+          );
+          svgParts.push(
+            `<text x="${PLOT.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="11.5" font-family="var(--font-mono)">${fmtCompact(val)}</text>`
+          );
+        }
+
+        // Y-Axis Title
+        svgParts.push(
+          `<text x="16" y="${(PLOT.top + PLOT_H / 2).toFixed(1)}" text-anchor="middle" fill="#64748b" font-size="12" font-weight="600" transform="rotate(-90 16 ${(PLOT.top + PLOT_H / 2).toFixed(1)})">Tổng IOPS tối đa (lý thuyết)</text>`
+        );
+
+        // 2. Active Inspect Column Guide & X-Axis Labels
+        if (DRIVE_COUNTS.includes(state.inspectDrives)) {
+          const ix = xForDrives(state.inspectDrives);
+          svgParts.push(
+            `<line id="hoverGuide" x1="${ix.toFixed(1)}" y1="${PLOT.top}" x2="${ix.toFixed(1)}" y2="${PLOT.bottom}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3" opacity="0.55" />`
+          );
+        }
+
+        for (const cnt of DRIVE_COUNTS) {
+          const x = xForDrives(cnt);
+          const isInspected = cnt === state.inspectDrives;
+          svgParts.push(
+            `<line x1="${x.toFixed(1)}" y1="${PLOT.bottom}" x2="${x.toFixed(1)}" y2="${PLOT.bottom + 4}" stroke="#cbd5e1" stroke-width="1" />`
+          );
+          svgParts.push(
+            `<text x="${x.toFixed(1)}" y="${PLOT.bottom + 20}" text-anchor="middle" fill="${isInspected ? '#2563eb' : '#475569'}" font-size="12" font-weight="${isInspected ? '700' : '500'}">${cnt} ổ</text>`
+          );
+        }
+
+        svgParts.push(
+          `<text x="${(PLOT.left + PLOT_W / 2).toFixed(1)}" y="${PLOT.bottom + 40}" text-anchor="middle" fill="#64748b" font-size="12" font-weight="600">Số lượng ổ đĩa (${data.driveTag})</text>`
+        );
+
+        // 3. Ceiling lines + Label De-Collision
+        const sortedVisible = [...data.visibleCeilings].sort((a, b) => b.iops - a.iops); // top to bottom
+        const placedBoxes = [];
+        const colsX = [PLOT.right - 4, PLOT.right - 195, PLOT.right - 385];
+        const boxesOverlap = (a, b) => !(a.x2 <= b.x1 || a.x1 >= b.x2 || a.y2 <= b.y1 || a.y1 >= b.y2);
+
+        for (const c of sortedVisible) {
+          const y = yForIops(c.iops, data.yMax);
+          svgParts.push(
+            `<line class="ceiling-line" data-ceiling-id="${c.id}" data-family="${c.link.family}" x1="${PLOT.left}" y1="${y.toFixed(1)}" x2="${PLOT.right}" y2="${y.toFixed(1)}" stroke="${c.link.color}" ${ceilingLineStyle(c.link.family)} />`
+          );
+
+          const baseY = (y - 6 < PLOT.top + 12) ? y + 14 : y - 6;
+          const yOffsets = [0, 15, -15, 30, -30, 45, -45];
+          const estW = Math.max(115, c.label.length * 6.8 + 10);
+          let chosenX = colsX[0];
+          let chosenY = baseY;
+          let found = false;
+
+          for (const dy of yOffsets) {
+            const tryY = Math.max(PLOT.top + 12, Math.min(PLOT.bottom - 4, baseY + dy));
+            for (const tryX of colsX) {
+              const box = { x1: tryX - estW, x2: tryX, y1: tryY - 12, y2: tryY + 2 };
+              if (!placedBoxes.some((b) => boxesOverlap(box, b))) {
+                chosenX = tryX;
+                chosenY = tryY;
+                placedBoxes.push(box);
+                found = true;
+                break;
+              }
+            }
+            if (found) break;
+          }
+
+          if (!found) {
+            placedBoxes.push({ x1: chosenX - estW, x2: chosenX, y1: chosenY - 12, y2: chosenY + 2 });
+          }
+
+          svgParts.push(
+            `<text class="ceiling-label" x="${chosenX.toFixed(1)}" y="${chosenY.toFixed(1)}" text-anchor="end" fill="${c.link.color}" font-size="11.5" font-weight="700">${c.label}</text>`
+          );
+        }
+
+        // Off-scale ceiling note (e.g. HDD mode)
+        if (data.offScaleCeilings.length > 0) {
+          const summaryOff = data.offScaleCeilings.map((c) => `${c.shortName} (${fmtCompact(c.iops)})`).join(', ');
+          svgParts.push(
+            `<text x="${PLOT.right}" y="${PLOT.top - 7}" text-anchor="end" fill="#64748b" font-size="10.5" font-weight="600">Ngoài khung (&gt;${fmtCompact(data.yMax)}): ${summaryOff}</text>`
+          );
+        }
+
+        // 4. RAID Solid Polylines & Markers
+        for (const series of data.raidSeries) {
+          const opacity = data.multiBlock ? (BLOCK_STYLE[series.blockKB] || BLOCK_STYLE[4]).opacity : 1;
+          const ptsAttr = series.points
+            .map((p) => `${xForDrives(p.drives).toFixed(1)},${yForIops(p.iops, data.yMax).toFixed(1)}`)
+            .join(' ');
+
+          svgParts.push(
+            `<polyline class="raid-line" data-raid="${series.spec.key}" data-block="${series.blockKB}" fill="none" stroke="${series.spec.color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}" points="${ptsAttr}" />`
+          );
+
+          for (const p of series.points) {
+            svgParts.push(markerSvg(series.blockKB, xForDrives(p.drives), yForIops(p.iops, data.yMax), series.spec.color, opacity));
+          }
+        }
+
+        // 5. Empty hint inside SVG if nothing checked
+        if (data.raidSeries.length === 0 && data.visibleCeilings.length === 0) {
+          svgParts.push(
+            `<text x="${(PLOT.left + PLOT_W / 2).toFixed(1)}" y="${(PLOT.top + PLOT_H / 2).toFixed(1)}" text-anchor="middle" fill="#64748b" font-size="14" font-weight="600">Tích chọn ít nhất 1 chuẩn RAID hoặc cổng kết nối bên dưới để hiển thị trên biểu đồ</text>`
+          );
+        }
+
+        els.iopsSvg.innerHTML = svgParts.join('');
+      }
+
+      function swatchSvg(family, color) {
+        if (family === 'fc') {
+          return `<svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true" style="color:${color};flex-shrink:0;"><line x1="2" y1="4" x2="20" y2="4" stroke="currentColor" stroke-width="2.8" stroke-dasharray="0.6 5.4" stroke-linecap="round"/></svg>`;
+        }
+        if (family === 'ctrl') {
+          return `<svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true" style="color:${color};flex-shrink:0;"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="2.2" stroke-dasharray="9 3 2 3"/></svg>`;
+        }
+        return `<svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true" style="color:${color};flex-shrink:0;"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="2.2" stroke-dasharray="7 4"/></svg>`;
+      }
+
+      function renderLegendAndAlert(data) {
+        // Legend
+        const legendItems = [];
+        for (const spec of [...new Set(data.raidSeries.map((s) => s.spec))]) {
+          legendItems.push(
+            `<span class="legend-item"><span class="legend-dot" style="background:${spec.color};"></span>${spec.name}</span>`
+          );
+        }
+        if (data.multiBlock && data.raidSeries.length > 0) {
+          for (const b of data.raidBlocks) {
+            legendItems.push(
+              `<span class="legend-item"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${markerSvg(b, 7, 7, '#475569', 1)}</svg>${b}KB</span>`
+            );
+          }
+        }
+        const seen = new Set();
+        for (const c of data.ceilings) {
+          if (seen.has(c.shortName)) continue;
+          seen.add(c.shortName);
+          legendItems.push(`<span class="legend-item">${swatchSvg(c.link.family, c.link.color)}${c.shortName}</span>`);
+        }
+        els.legendRow.innerHTML = legendItems.join('');
+
+        // Alert strip at inspected drive count
+        if (data.sortedBlocks.length === 0 && state.links.length > 0) {
+          els.alertStrip.className = 'alert-strip info';
+          els.alertStrip.innerHTML = `<span>ℹ Hãy tích chọn ít nhất 1 kích thước khối (<strong>4 KB / 8 KB / 16 KB</strong>) để tính trần băng thông mạng/SAN.</span>`;
+          return;
+        }
+
+        if (data.raidSeries.length === 0) {
+          els.alertStrip.className = 'alert-strip info';
+          els.alertStrip.innerHTML = `<span>ℹ Hãy tích chọn ít nhất 1 chuẩn <strong>RAID</strong> ở Nhóm 2 để so sánh hiệu năng tại ${state.inspectDrives} ổ.</span>`;
+          return;
+        }
+
+        const n = state.inspectDrives;
+        const segments = [];
+        let anyBreach = false;
+        let anyCeiling = false;
+
+        // So sánh từng block size với trần của đúng block đó (trần controller áp dụng cho mọi block)
+        for (const b of data.raidBlocks) {
+          const vals = data.raidSeries
+            .filter((s) => s.blockKB === b)
+            .map((s) => ({ s, p: s.points.find((pt) => pt.drives === n) }))
+            .filter((x) => x.p);
+          if (vals.length === 0) continue;
+
+          const top = vals.reduce((best, cur) => (cur.p.iops > best.p.iops ? cur : best), vals[0]);
+          const prefix = data.multiBlock ? `<strong>${b}KB</strong>: ` : '';
+          const head = `${prefix}${top.s.spec.name} đạt <strong class="mono">${fmtInt(top.p.iops)} IOPS</strong>`;
+          const ceils = data.ceilings.filter((c) => c.blockKB === null || c.blockKB === b);
+
+          if (ceils.length === 0) {
+            segments.push(head);
+            continue;
+          }
+          anyCeiling = true;
+          const lowest = ceils.reduce((min, c) => (c.iops < min.iops ? c : min), ceils[0]);
+          if (top.p.iops > lowest.iops) {
+            anyBreach = true;
+            segments.push(`${head}, vượt trần <strong>${lowest.shortName}</strong> → tối đa thực tế ≈ <strong class="mono">${fmtInt(lowest.iops)}</strong>`);
+          } else {
+            segments.push(`${head}, trong ngưỡng mọi trần đang bật (thấp nhất ${fmtInt(lowest.iops)})`);
+          }
+        }
+
+        if (segments.length === 0) {
+          els.alertStrip.className = 'alert-strip info';
+          els.alertStrip.innerHTML = `<span>ℹ Tại <strong>${n} ổ</strong>: các chuẩn RAID đang chọn không hợp lệ (ví dụ RAID 10 cần ≥ 4 ổ chẵn). Click mốc 4–16 ổ trên biểu đồ để xem.</span>`;
+          return;
+        }
+
+        els.alertStrip.className = anyBreach ? 'alert-strip warn' : 'alert-strip ok';
+        els.alertStrip.innerHTML =
+          `<span>${anyBreach ? '⚠' : '✓'} Tại <strong>${n} ổ</strong>: ${segments.join(' · ')}${anyCeiling ? '' : ' (chưa bật trần SAN/Mạng/controller)'}.</span>` +
+          `<span class="alert-chip">Click cột ổ bất kỳ trên biểu đồ để đối chiếu</span>`;
+      }
+
+      function updateAll() {
+        const data = computeChartData();
+        renderControls(data);
+        renderSvgChart(data);
+        renderLegendAndAlert(data);
+        return data;
+      }
+
+      // =========================================================================
+      // 6. SVG HOVER TOOLTIP & CLICK-TO-INSPECT
+      // =========================================================================
+      function nearestDrives(clientX) {
+        const rect = els.iopsSvg.getBoundingClientRect();
+        const svgX = ((clientX - rect.left) / rect.width) * 820;
+        let best = DRIVE_COUNTS[0];
+        let bestDist = Infinity;
+        for (const n of DRIVE_COUNTS) {
+          const d = Math.abs(svgX - xForDrives(n));
+          if (d < bestDist) {
+            bestDist = d;
+            best = n;
+          }
+        }
+        return best;
+      }
+
+      function handleSvgHover(e) {
+        const drives = nearestDrives(e.clientX);
+        const data = computeChartData();
+
+        const rows = data.raidSeries
+          .map((s) => {
+            const p = s.points.find((pt) => pt.drives === drives);
+            if (!p) return null;
+            return `<div style="display:flex; justify-content:space-between; gap:10px;">
+              <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${s.spec.color};margin-right:5px;"></span>${s.label}</span>
+              <strong class="mono">${fmtInt(p.iops)} <span style="color:#94a3b8;">(${fmtMBps(p.iops, s.blockKB)})</span></strong>
+            </div>`;
+          })
+          .filter(Boolean);
+
+        if (rows.length === 0) {
+          els.chartTooltip.style.display = 'none';
+          return;
+        }
+
+        els.chartTooltip.innerHTML =
+          `<div style="font-weight:700; margin-bottom:4px; border-bottom:1px solid rgba(255,255,255,.15); padding-bottom:3px;">Tại ${drives} ổ đĩa</div>` +
+          rows.join('');
+        els.chartTooltip.style.display = 'block';
+
+        const stageRect = els.chartStage.getBoundingClientRect();
+        const relX = e.clientX - stageRect.left;
+        const relY = e.clientY - stageRect.top;
+        const placeLeft = relX > stageRect.width * 0.65;
+        els.chartTooltip.style.left = placeLeft ? `${Math.max(8, relX - 215)}px` : `${relX + 14}px`;
+        els.chartTooltip.style.top = `${Math.max(8, relY - 24)}px`;
+      }
+
+      // =========================================================================
+      // 7. EVENT BINDINGS
+      // =========================================================================
+      function bindNumberInput(input, key, min, max) {
+        input.addEventListener('input', () => {
+          const v = parseInt(input.value, 10);
+          if (!Number.isNaN(v) && v >= min) {
+            state[key] = Math.min(max, v);
+            updateAll();
+          }
+        });
+        input.addEventListener('blur', () => {
+          const v = parseInt(input.value, 10);
+          state[key] = Number.isNaN(v) || v < min ? min : Math.min(max, v);
+          input.value = state[key];
+          updateAll();
+        });
+      }
+
+      function bindEvents() {
+        // Base IOPS free drag → ổ tổng hợp theo nhóm HDD / SATA / NVMe
+        els.baseIopsSlider.addEventListener('input', (e) => {
+          const targetBase = Math.max(10, roundDraggedIops(sliderToIops(e.target.value)));
+          const tier = DRIVE_TIERS.find((t) => targetBase < t.below);
+          const R = state.readPct / 100;
+          const W = 1 - R;
+          // Chọn w sao cho 1 / (R/(k·w) + W/w) = targetBase
+          const wIops = Math.max(10, Math.round(targetBase * (R / tier.k + W)));
+          const rIops = Math.max(10, Math.round(tier.k * wIops));
+          applyDrive({ readIops: rIops, writeIops: wIops, readMBps: tier.readMBps, writeMBps: tier.writeMBps });
+          updateAll();
+        });
+
+        bindNumberInput(els.driveReadIopsInput, 'driveReadIops', 10, 5000000);
+        bindNumberInput(els.driveWriteIopsInput, 'driveWriteIops', 10, 5000000);
+        bindNumberInput(els.driveReadMBpsInput, 'driveReadMBps', 10, 50000);
+        bindNumberInput(els.driveWriteMBpsInput, 'driveWriteMBps', 10, 50000);
+        bindNumberInput(els.ctrlIopsInput, 'ctrlIops', 0, 100000000);
+
+        els.baseIopsTicks.addEventListener('click', (e) => {
+          const btn = e.target.closest('.tick-pin');
+          if (!btn) return;
+          applyDrive(driveFromDataset(btn.dataset));
+          updateAll();
+        });
+
+        els.drivePresetBtns.addEventListener('click', (e) => {
+          const btn = e.target.closest('.preset-btn');
+          if (!btn) return;
+          applyDrive(driveFromDataset(btn.dataset));
+          updateAll();
+        });
+
+        // Read/Write
+        els.rwSlider.addEventListener('input', (e) => {
+          state.readPct = Number(e.target.value);
+          updateAll();
+        });
+
+        els.rwTicks.addEventListener('click', (e) => {
+          const btn = e.target.closest('.tick-pin');
+          if (!btn) return;
+          state.readPct = Number(btn.dataset.read);
+          updateAll();
+        });
+
+        els.rwPresetBtns.addEventListener('click', (e) => {
+          const btn = e.target.closest('.preset-btn');
+          if (!btn) return;
+          state.readPct = Number(btn.dataset.read);
+          updateAll();
+        });
+
+        // Group 1: Block size checkboxes
+        els.blockCheckGroup.addEventListener('change', () => {
+          state.blockSizes = Array.from(els.blockCheckGroup.querySelectorAll('input[name="blockSize"]:checked'))
+            .map((cb) => Number(cb.value));
+          updateAll();
+        });
+
+        els.btnAllBlocks.addEventListener('click', () => {
+          state.blockSizes = [4, 8, 16];
+          updateAll();
+        });
+
+        els.btnOnly4K.addEventListener('click', () => {
+          state.blockSizes = [4];
+          updateAll();
+        });
+
+        // Group 2: RAID checkboxes
+        els.raidCheckGroup.addEventListener('change', () => {
+          state.raids = Array.from(els.raidCheckGroup.querySelectorAll('input[name="raid"]:checked'))
+            .map((cb) => cb.value);
+          updateAll();
+        });
+
+        els.btnAllRaids.addEventListener('click', () => {
+          state.raids = ['RAID0', 'RAID10', 'RAID5', 'RAID6'];
+          updateAll();
+        });
+
+        els.btnOnlyRaids.addEventListener('click', () => {
+          if (state.raids.length === 0) state.raids = ['RAID10', 'RAID6'];
+          state.links = [];
+          updateAll();
+        });
+
+        // Group 3: Fabric master + individual checkboxes
+        els.masterIscsi.addEventListener('change', (e) => {
+          const others = state.links.filter((id) => id !== 'iscsi10' && id !== 'iscsi25');
+          state.links = e.target.checked ? [...others, 'iscsi10', 'iscsi25'] : others;
+          updateAll();
+        });
+
+        els.masterFc.addEventListener('change', (e) => {
+          const others = state.links.filter((id) => id !== 'fc16' && id !== 'fc32');
+          state.links = e.target.checked ? [...others, 'fc16', 'fc32'] : others;
+          updateAll();
+        });
+
+        els.fabricCheckGroup.addEventListener('change', (e) => {
+          if (!e.target.matches('input[name="link"]')) return;
+          state.links = Array.from(els.fabricCheckGroup.querySelectorAll('input[name="link"]:checked'))
+            .map((cb) => cb.value);
+          updateAll();
+        });
+
+        els.btnAllLinks.addEventListener('click', () => {
+          state.links = [...LINK_ORDER];
+          updateAll();
+        });
+
+        els.btnClearLinks.addEventListener('click', () => {
+          state.links = [];
+          updateAll();
+        });
+
+        els.portsSelect.addEventListener('change', (e) => {
+          state.ports = Number(e.target.value) || 1;
+          updateAll();
+        });
+
+        // SVG hover & click-to-inspect
+        els.iopsSvg.addEventListener('mousemove', handleSvgHover);
+        els.iopsSvg.addEventListener('mouseleave', () => {
+          els.chartTooltip.style.display = 'none';
+        });
+        els.iopsSvg.addEventListener('click', (e) => {
+          state.inspectDrives = nearestDrives(e.clientX);
+          updateAll();
+        });
+
+        // Reset
+        els.btnReset.addEventListener('click', () => {
+          state = structuredClone(DEFAULT_STATE);
+          updateAll();
+        });
+      }
+
+      window.__IOPS_CHART_SIM__ = {
+        getState: () => structuredClone(state),
+        computeChartData,
+        formulas: { calcEffectiveBaseIops, calcRaidArrayIops, driveIopsAtBlock, linkCeilingIops, parityWriteCost, RAID_SPECS, LINK_SPECS }
+      };
+
+      buildTicks();
+      bindEvents();
+      updateAll();
+    })();
+  </script>
+</body>
+</html>
