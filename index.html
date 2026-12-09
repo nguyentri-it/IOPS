@@ -779,7 +779,7 @@
 
         <div class="slider-wrap">
           <input type="range" class="sim-slider" id="baseIopsSlider" min="0" max="1000" step="1" aria-label="Thanh kéo Base IOPS per Drive" />
-          <div class="tick-track" id="baseIopsTicks"></div>
+          <div class="tick-track tall" id="baseIopsTicks"></div>
         </div>
 
         <div class="preset-grid-2" id="drivePresetBtns">
@@ -793,11 +793,11 @@
           </button>
           <button type="button" class="preset-btn active" data-read="98000" data-write="30000" data-rbw="550" data-wbw="520">
             <span class="p-top"><span>Samsung PM893</span><span class="mono">98k / 30k</span></span>
-            <span class="p-sub">SSD SATA Ent. · 550 / 520 MB/s</span>
+            <span class="p-sub">SATA · bản ≥ 960GB · 550 / 520 MB/s</span>
           </button>
-          <button type="button" class="preset-btn" data-read="1000000" data-write="200000" data-rbw="6800" data-wbw="4000">
-            <span class="p-top"><span>Samsung PM9A3</span><span class="mono">1M / 200k</span></span>
-            <span class="p-sub">NVMe Gen4 · ~6.8 / 4 GB/s</span>
+          <button type="button" class="preset-btn" data-read="1100000" data-write="200000" data-rbw="6900" data-wbw="4100">
+            <span class="p-top"><span>Samsung PM9A3</span><span class="mono">1.1M / 200k</span></span>
+            <span class="p-sub">NVMe Gen4 · bản 7.68TB · 6.9 / 4.1 GB/s</span>
           </button>
         </div>
       </div>
@@ -826,7 +826,7 @@
             <span>Base IOPS / 1 ổ (4KB, tại <span class="mono" id="rwSplitRatio">70/30</span>):</span>
             <strong class="mono" id="singleDriveSplit">58,333 IOPS</strong>
           </div>
-          <div class="rw-line-row" style="border-top:1px dashed var(--border); padding-top:4px;" title="IOPS ổ = min(IOPS 4KB datasheet, băng thông tuần tự ÷ block). ↓ = bị giới hạn bởi băng thông">
+          <div class="rw-line-row" style="border-top:1px dashed var(--border); padding-top:4px;" title="IOPS ổ ở block b = 1 ÷ (1/IOPS 4KB + (b − 4KB) ÷ băng thông tuần tự). ↓ = IOPS 4KB nhập vào vượt băng thông của ổ nên đã bị giới hạn">
             <span>IOPS ổ theo block (Đọc / Ghi):</span>
             <strong class="mono" id="driveBlockIops">4KB: 98k / 30k</strong>
           </div>
@@ -844,10 +844,15 @@
             <span class="p-top"><span>Phần mềm Kế toán / ERP / Database chuẩn</span><span class="mono" style="color:#059669;">70% / 30%</span></span>
           </button>
           <button type="button" class="preset-btn" data-read="50">
-            <span class="p-top"><span>Ảo hóa nặng (VDI) / Database giao dịch tần suất cao</span><span class="mono" style="color:#d97706;">50% / 50%</span></span>
+            <span class="p-top"><span>Database giao dịch ghi nhiều / OLTP nặng</span><span class="mono" style="color:#d97706;">50% / 50%</span></span>
+          </button>
+          <button type="button" class="preset-btn" data-read="20">
+            <span class="p-top"><span>Ảo hóa máy trạm (VDI) — giờ làm việc ổn định</span><span class="mono" style="color:#ea580c;">20% / 80%</span></span>
+            <span class="p-sub">Lúc khởi động hàng loạt (boot storm) thì ngược lại: chủ yếu là đọc</span>
           </button>
           <button type="button" class="preset-btn" data-read="10">
-            <span class="p-top"><span>Máy chủ ghi Log / Camera CCTV / Đích chứa Backup</span><span class="mono" style="color:#db2777;">10% / 90%</span></span>
+            <span class="p-top"><span>Ghi liên tục: Log / IoT / Metrics</span><span class="mono" style="color:#db2777;">10% / 90%</span></span>
+            <span class="p-sub">CCTV / Backup ghi tuần tự block lớn: RAID 5/6 ghi trọn stripe nên gần như không có penalty, hãy đánh giá theo MB/s</span>
           </button>
         </div>
       </div>
@@ -911,7 +916,7 @@
             <label class="pill-check active">
               <input type="checkbox" name="raid" value="RAID10" checked />
               <span class="legend-dot" style="background:var(--raid10);"></span>
-              <span>RAID 10</span>
+              <span>RAID 1/10</span>
             </label>
             <label class="pill-check">
               <input type="checkbox" name="raid" value="RAID5" />
@@ -991,8 +996,9 @@
 
       <p class="model-note">
         <strong>Giả định mô hình:</strong>
-        IOPS ổ lấy từ datasheet (4KB ngẫu nhiên, queue depth cao); ở block lớn hơn bị giới hạn bởi băng thông tuần tự của ổ.
-        RAID tính penalty cho <em>ghi ngẫu nhiên nhỏ</em>; RAID 5/6 chọn cách rẻ hơn giữa đọc-sửa-ghi và ghi tái tạo. Mô hình không tính write-back cache hay ghi full-stripe.
+        IOPS ổ lấy từ datasheet (4KB ngẫu nhiên, queue depth cao). Ở block lớn hơn, mỗi I/O tốn thêm thời gian truyền phần dữ liệu thêm theo băng thông tuần tự; với PM893 @8KB mô hình cho 56,7K đọc / 24,3K ghi so với datasheet 57K / 19K, nên IOPS ghi ở block lớn có thể cao hơn thực tế khoảng 25%.
+        RAID tính penalty cho <em>ghi ngẫu nhiên nhỏ</em>; RAID 5/6 chọn cách rẻ hơn giữa đọc-sửa-ghi và ghi tái tạo. Mô hình không tính write-back cache hay ghi full-stripe (ghi tuần tự như CCTV/Backup).
+        Hiệu năng SSD thay đổi theo dung lượng: hãy nhập số liệu đúng model và dung lượng đang dùng.
         Trần mạng tính theo <em>full-duplex</em>: dữ liệu đọc và ghi đi hai chiều riêng, nên trần = băng thông ÷ (block × max(%Đọc, %Ghi)); hiệu suất giao thức iSCSI 92%, FC 95%.
         Kết quả là <strong>trần lý thuyết</strong>; ứng dụng chạy queue depth thấp chỉ đạt khoảng QD ÷ độ trễ.
       </p>
@@ -1021,7 +1027,8 @@
 
       const RAID_SPECS = {
         RAID0:  { key: 'RAID0',  name: 'RAID 0',  color: '#3b82f6', isValid: (n) => n >= 2,                writeCost: () => ({ reads: 0, writes: 1 }) },
-        RAID10: { key: 'RAID10', name: 'RAID 10', color: '#10b981', isValid: (n) => n >= 4 && n % 2 === 0, writeCost: () => ({ reads: 0, writes: 2 }) },
+        // 2 ổ = RAID 1 (cùng công thức mirror: mỗi lần ghi host = 2 lần ghi nền)
+        RAID10: { key: 'RAID10', name: 'RAID 1/10', color: '#10b981', isValid: (n) => n >= 2 && n % 2 === 0, writeCost: () => ({ reads: 0, writes: 2 }) },
         RAID5:  { key: 'RAID5',  name: 'RAID 5',  color: '#c27803', isValid: (n) => n >= 3,                writeCost: (n) => parityWriteCost(n, 1) },
         RAID6:  { key: 'RAID6',  name: 'RAID 6',  color: '#c026d3', isValid: (n) => n >= 4,                writeCost: (n) => parityWriteCost(n, 2) }
       };
@@ -1045,25 +1052,28 @@
         { key: 'hdd7k',  tag: 'HDD 7.2K',             readIops: 80,      writeIops: 80,     readMBps: 200,  writeMBps: 200 },
         { key: 'hdd15k', tag: 'HDD SAS',              readIops: 150,     writeIops: 150,    readMBps: 250,  writeMBps: 250 },
         { key: 'pm893',  tag: 'Samsung PM893 · SATA', readIops: 98000,   writeIops: 30000,  readMBps: 550,  writeMBps: 520 },
-        { key: 'pm9a3',  tag: 'Samsung PM9A3 · NVMe', readIops: 1000000, writeIops: 200000, readMBps: 6800, writeMBps: 4000 }
+        // Datasheet PM9A3 Gen4 (bản 7.68TB). Bản nhỏ hơn thấp hơn nhiều, ví dụ 960GB: 580K / 70K.
+        { key: 'pm9a3',  tag: 'Samsung PM9A3 · NVMe', readIops: 1100000, writeIops: 200000, readMBps: 6900, writeMBps: 4100 }
       ];
 
       const BASE_IOPS_TICKS = [
-        { label: 'HDD',           preset: DRIVE_PRESETS[1], title: 'HDD SAS Enterprise (150 Đọc / 150 Ghi)' },
-        { label: 'SSD SATA Ent.', preset: DRIVE_PRESETS[2], title: 'Samsung PM893 SATA (98k Đọc / 30k Ghi)' },
-        { label: 'SSD NVME',      preset: DRIVE_PRESETS[3], title: 'Samsung PM9A3 NVMe (1M Đọc / 200k Ghi)' }
+        { label: 'HDD',           tier: 'tier-low',  preset: DRIVE_PRESETS[1], title: 'HDD SAS Enterprise (150 Đọc / 150 Ghi)' },
+        { label: 'SSD SATA Ent.', tier: 'tier-low',  preset: DRIVE_PRESETS[2], title: 'Samsung PM893 SATA (98k Đọc / 30k Ghi)' },
+        // Hàng dưới: tránh đè nhãn SATA khi tỉ lệ ghi cao kéo hai vạch lại gần nhau
+        { label: 'SSD NVME',      tier: 'tier-high', preset: DRIVE_PRESETS[3], title: 'Samsung PM9A3 NVMe 7.68TB (1.1M Đọc / 200k Ghi)' }
       ];
 
       // Khi kéo thanh Base IOPS: tạo ổ "tổng hợp" theo nhóm, với tỉ lệ Đọc/Ghi k và băng thông điển hình.
       const DRIVE_TIERS = [
         { below: 1000,     k: 1,             readMBps: 250,  writeMBps: 250 },
         { below: 150001,   k: 98000 / 30000, readMBps: 550,  writeMBps: 520 },
-        { below: Infinity, k: 5,             readMBps: 6800, writeMBps: 4000 }
+        { below: Infinity, k: 5.5,           readMBps: 6900, writeMBps: 4100 }
       ];
 
       const RW_TICKS = [
-        { read: 10, label: '10/90', tier: 'tier-low',  title: 'Log / CCTV / Backup (10% Đọc / 90% Ghi)' },
-        { read: 50, label: '50/50', tier: 'tier-low',  title: 'VDI / Database giao dịch cao (50% Đọc / 50% Ghi)' },
+        { read: 10, label: '10/90', tier: 'tier-low',  title: 'Ghi liên tục: Log / IoT / Metrics (10% Đọc / 90% Ghi)' },
+        { read: 20, label: '20/80', tier: 'tier-high', title: 'VDI giờ làm việc ổn định (20% Đọc / 80% Ghi)' },
+        { read: 50, label: '50/50', tier: 'tier-low',  title: 'Database giao dịch ghi nhiều / OLTP nặng (50% Đọc / 50% Ghi)' },
         { read: 70, label: '70/30', tier: 'tier-low',  title: 'Kế toán / ERP / DB chuẩn (70% Đọc / 30% Ghi)' },
         { read: 80, label: '80/20', tier: 'tier-high', title: 'File Server / Web Server (80% Đọc / 20% Ghi)' }
       ];
@@ -1094,18 +1104,21 @@
       // =========================================================================
       // 2. FORMULAS, SCALE & FORMATTING
       // =========================================================================
+      // Đầu phải thanh Base IOPS: đủ chỗ cho NVMe 1.1M ở 100% đọc
+      const SLIDER_MAX_IOPS = 2000000;
+
       function sliderToIops(t) {
         const c = Math.max(0, Math.min(1000, Number(t)));
         if (c <= 333) return 50 * Math.pow(1000 / 50, c / 333);
         if (c <= 667) return 1000 * Math.pow(100000 / 1000, (c - 333) / 334);
-        return 100000 * Math.pow(1000000 / 100000, (c - 667) / 333);
+        return 100000 * Math.pow(SLIDER_MAX_IOPS / 100000, (c - 667) / 333);
       }
 
       function iopsToSlider(v) {
-        const c = Math.max(50, Math.min(1000000, Number(v) || 50));
+        const c = Math.max(50, Math.min(SLIDER_MAX_IOPS, Number(v) || 50));
         if (c <= 1000) return 333 * (Math.log(c / 50) / Math.log(1000 / 50));
         if (c <= 100000) return 333 + 334 * (Math.log(c / 1000) / Math.log(100000 / 1000));
-        return 667 + 333 * (Math.log(c / 100000) / Math.log(1000000 / 100000));
+        return 667 + 333 * (Math.log(c / 100000) / Math.log(SLIDER_MAX_IOPS / 100000));
       }
 
       function roundDraggedIops(raw) {
@@ -1121,17 +1134,25 @@
         return 1 / (R / readIops + W / writeIops);
       }
 
-      // IOPS ổ ở block b = min(IOPS datasheet 4KB, băng thông tuần tự ÷ b). Block tính bằng KiB.
+      // IOPS ổ theo block (block tính bằng KiB). Mô hình thời gian phục vụ cộng dồn:
+      //   thời gian 1 I/O ở block b = thời gian ở 4KB + (b − 4KB) ÷ băng thông tuần tự
+      //   → IOPS(b) = 1 / (1/IOPS_4KB + (b − 4KB) / BW)
+      // Kiểm chứng với datasheet PM893 @8KB (57K đọc / 19K ghi): mô hình cho 56,7K / 24,3K.
+      // Đọc khớp; ghi ngẫu nhiên vẫn có thể cao hơn thực tế ~25% (thu gom rác, khuếch đại ghi).
+      // IOPS 4KB được giới hạn trước bởi băng thông (BW ÷ 4KiB) để tránh số nhập vượt giao tiếp.
       function driveIopsAtBlock(drive, blockKB) {
-        const bytes = blockKB * 1024;
-        const readBw = (drive.readMBps * 1e6) / bytes;
-        const writeBw = (drive.writeMBps * 1e6) / bytes;
+        const readBwBytes = drive.readMBps * 1e6;
+        const writeBwBytes = drive.writeMBps * 1e6;
+        const read4 = Math.min(drive.readIops, readBwBytes / 4096);
+        const write4 = Math.min(drive.writeIops, writeBwBytes / 4096);
+        const extraBytes = Math.max(0, blockKB - 4) * 1024;
         return {
           blockKB,
-          read: Math.min(drive.readIops, readBw),
-          write: Math.min(drive.writeIops, writeBw),
-          readCapped: readBw < drive.readIops,
-          writeCapped: writeBw < drive.writeIops
+          read: 1 / (1 / read4 + extraBytes / readBwBytes),
+          write: 1 / (1 / write4 + extraBytes / writeBwBytes),
+          // true khi IOPS 4KB nhập vào vượt quá băng thông của ổ
+          readCapped: read4 < drive.readIops,
+          writeCapped: write4 < drive.writeIops
         };
       }
 
@@ -1183,23 +1204,26 @@
         const matched = DRIVE_PRESETS.find((p) => sameDrive(p, drive));
         if (matched) return matched.tag;
         if (effectiveBase < 1000) return 'Tùy chỉnh · HDD';
-        if (effectiveBase <= 150000) return 'Tùy chỉnh · SSD SATA';
-        return 'Tùy chỉnh · NVMe';
+        // SATA 6Gb/s tối đa ~600 MB/s; vượt mức này chỉ có thể là SAS/NVMe
+        if (drive.readMBps <= 600 && drive.writeMBps <= 600) return 'Tùy chỉnh · SSD SATA';
+        return 'Tùy chỉnh · SSD NVMe/SAS';
       }
 
       function fmtInt(n) {
         return Math.round(n).toLocaleString('en-US');
       }
 
+      // Làm tròn TRƯỚC rồi mới chọn đơn vị, để 999,700 hiện "1M" chứ không phải "1000k"
       function fmtCompact(v) {
         if (v === 0) return '0';
-        if (v >= 1000000) {
-          const m = v / 1000000;
-          return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
-        }
-        if (v >= 1000) {
+        const oneDecimal = (x) => {
+          const r = Math.round(x * 10) / 10;
+          return Number.isInteger(r) ? String(r) : r.toFixed(1);
+        };
+        if (v >= 999500) return `${oneDecimal(v / 1e6)}M`;
+        if (v >= 999.5) {
           const k = v / 1000;
-          return `${Number.isInteger(k) ? k : (k >= 10 ? Math.round(k) : k.toFixed(1))}k`;
+          return k >= 9.95 ? `${Math.round(k)}k` : `${oneDecimal(k)}k`;
         }
         return String(Math.round(v));
       }
@@ -1226,7 +1250,9 @@
         const R = state.readPct / 100;
         const W = 1 - R;
         const drive = driveFromState();
-        const effectiveBase = Math.round(calcEffectiveBaseIops(drive.readIops, drive.writeIops, R, W));
+        // Base IOPS dùng cùng giá trị 4KB (đã giới hạn băng thông) như biểu đồ RAID
+        const base4 = driveIopsAtBlock(drive, 4);
+        const effectiveBase = Math.round(calcEffectiveBaseIops(base4.read, base4.write, R, W));
         const driveTag = classifyDrive(drive, effectiveBase);
 
         const sortedBlocks = [...state.blockSizes].sort((a, b) => a - b);
@@ -1381,7 +1407,7 @@
         // Vị trí vạch được tính lại theo tỉ lệ R/W hiện tại trong renderControls()
         els.baseIopsTicks.innerHTML = BASE_IOPS_TICKS.map((t) => {
           const p = t.preset;
-          return `<button type="button" class="tick-pin" data-read="${p.readIops}" data-write="${p.writeIops}" data-rbw="${p.readMBps}" data-wbw="${p.writeMBps}" title="${t.title}"><span class="tick-lbl">${t.label}</span></button>`;
+          return `<button type="button" class="tick-pin ${t.tier}" data-read="${p.readIops}" data-write="${p.writeIops}" data-rbw="${p.readMBps}" data-wbw="${p.writeMBps}" title="${t.title}"><span class="tick-lbl">${t.label}</span></button>`;
         }).join('');
 
         els.rwTicks.innerHTML = RW_TICKS.map((t) =>
@@ -1441,7 +1467,8 @@
 
         els.baseIopsTicks.querySelectorAll('.tick-pin').forEach((el) => {
           const d = driveFromDataset(el.dataset);
-          const base = calcEffectiveBaseIops(d.readIops, d.writeIops, data.R, data.W);
+          const d4 = driveIopsAtBlock(d, 4);
+          const base = calcEffectiveBaseIops(d4.read, d4.write, data.R, data.W);
           el.style.left = `${(iopsToSlider(base) / 10).toFixed(2)}%`;
           el.classList.toggle('active', sameDrive(d, data.drive));
         });
@@ -1726,7 +1753,7 @@
 
         if (segments.length === 0) {
           els.alertStrip.className = 'alert-strip info';
-          els.alertStrip.innerHTML = `<span>ℹ Tại <strong>${n} ổ</strong>: các chuẩn RAID đang chọn không hợp lệ (ví dụ RAID 10 cần ≥ 4 ổ chẵn). Click mốc 4–16 ổ trên biểu đồ để xem.</span>`;
+          els.alertStrip.innerHTML = `<span>ℹ Tại <strong>${n} ổ</strong>: các chuẩn RAID đang chọn không hợp lệ (RAID 1/10 cần số ổ chẵn, RAID 5 cần ≥ 3 ổ, RAID 6 cần ≥ 4 ổ). Click mốc khác trên biểu đồ để xem.</span>`;
           return;
         }
 
@@ -1824,7 +1851,14 @@
           // Chọn w sao cho 1 / (R/(k·w) + W/w) = targetBase
           const wIops = Math.max(10, Math.round(targetBase * (R / tier.k + W)));
           const rIops = Math.max(10, Math.round(tier.k * wIops));
-          applyDrive({ readIops: rIops, writeIops: wIops, readMBps: tier.readMBps, writeMBps: tier.writeMBps });
+          // Nâng băng thông nếu cần để IOPS 4KB không bị giới hạn → Base hiển thị đúng bằng giá trị kéo
+          const needMBps = (iops) => Math.ceil((iops * 4096) / 1e6);
+          applyDrive({
+            readIops: rIops,
+            writeIops: wIops,
+            readMBps: Math.max(tier.readMBps, needMBps(rIops)),
+            writeMBps: Math.max(tier.writeMBps, needMBps(wIops))
+          });
           updateAll();
         });
 
@@ -1900,6 +1934,7 @@
         els.btnOnlyRaids.addEventListener('click', () => {
           if (state.raids.length === 0) state.raids = ['RAID10', 'RAID6'];
           state.links = [];
+          state.ctrlIops = 0;
           updateAll();
         });
 
